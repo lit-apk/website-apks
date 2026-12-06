@@ -28,7 +28,9 @@ function template(src: string, scriptType: string = ""): string {
 	</head>
 	<body>
 		<ul id="list"> </ul>
-		<div>Copyright lit-apk org</div>
+		<footer>
+		  <sub>&copy;Copyright <a href="https://github.com/lit-apk">lit-apk</a> org.</sub>
+		</footer>
 	</body>
 </html>
 `
