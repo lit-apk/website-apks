@@ -12,6 +12,8 @@
  * Learn more at https://developers.cloudflare.com/durable-objects
  */
 
+const Org = 'lit-apk'
+const GitPlat = 'https://github.com/'
 
 function template(src: string, scriptType: string = ""): string {
   return `
@@ -27,14 +29,18 @@ function template(src: string, scriptType: string = ""): string {
 		</script>
 	</head>
 	<body>
-		<ul id="list"> </ul>
-		<footer>
-		  <sub>&copy;Copyright <a href="https://github.com/lit-apk">lit-apk</a> org.</sub>
-		</footer>
+	  <header id="proj-desc"></header>
+		<main><ul id="list"> </ul></main>
 	</body>
 </html>
 `
 }
+
+const js_projDetail = (urlPrefix: string, proj: string) => `
+  const header = document.getElementById('proj-desc');
+	header.innerHTML = 'Releases of <a href="${urlPrefix}/${proj}"/>${proj}</a>:'
+`
+
 const DefHrefItExpr = "`./${it}/`"
 const NewLineLit = '"\\n"'
 const utilsSrc = `
@@ -56,9 +62,9 @@ export function renderListFrom(list_string, hrefMapper = (it)=>${DefHrefItExpr},
 const getApkName = (firstPathPart: string) =>
 	firstPathPart.endsWith('_watch') ? 'app-release.rpk' : 'app-release.apk';
 
-function respHtmlWithScript(list_string: string, hrefItExpr = DefHrefItExpr): string {
+function respHtmlWithScript(list_string: string, hrefItExpr = DefHrefItExpr, extraScript = ''): string {
 	const html = template(
-		utilsSrc+`
+		utilsSrc+';\n'+extraScript+`;
 			renderListFrom(\`${list_string}\`, it=>(${hrefItExpr}));
 			`,
 		"module"
@@ -103,7 +109,7 @@ export default {
 
 		if (path == '') {
 			const s = await listAsRes(env, '');  // list root
-			return respHtmlWithScript(s);
+			return respHtmlWithScript(s, DefHrefItExpr, js_projDetail(GitPlat, Org));
 		}
 
 		// /{pkg}[/{version}]
@@ -116,6 +122,8 @@ export default {
 		}
 		// `/pkg` or `/pkg/`
 		const s = await listAsRes(env, pkg + '/');  // list pkg/
-		return respHtmlWithScript(s, '`' + `${bucket_url}/` + '${it}/' + apk_name + '`');
+		return respHtmlWithScript(s, '`' + `${bucket_url}/` + '${it}/' + apk_name + '`',
+			js_projDetail(`${GitPlat}/${Org}`, pkg)
+		);
 	},
 } satisfies ExportedHandler<Env>;
