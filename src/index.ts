@@ -15,7 +15,7 @@
 const Org = 'lit-apk'
 const GitPlat = 'https://github.com/'
 
-function template(src: string, scriptType: string = ""): string {
+function baseTemplate(extraHead: string, body: string): string {
   return `
 <!DOCTYPE html>
 <html lang="en">
@@ -24,16 +24,31 @@ function template(src: string, scriptType: string = ""): string {
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<link rel="icon" type="image/x-icon" href="https://lit.lighilit.top/favicon.ico">
 		<title>lit-apks</title>
+		${extraHead}
+	</head>
+	<body>
+	  ${body}
+	</body>
+</html>`;
+}
+function p404(pkg: string): string {
+  const lt = '&lt;'
+  const sym = lt + lt + ' ';
+  return baseTemplate('', `
+<p>Releases for "${pkg}" project not found.</p>
+<p><i>Maybe misspelt?<i></p>
+<button onclick="window.location ='/';">${sym}Click Here</button> for all apk releases
+  `);
+}
+function template(src: string, scriptType: string = ""): string {
+  return baseTemplate(`
 		<script type="${scriptType}">
 		${src}
 		</script>
-	</head>
-	<body>
+	`, `
 	  <header id="proj-desc"></header>
 		<main><ul id="list"> </ul></main>
-	</body>
-</html>
-`
+  `);
 }
 
 const js_projDetail = (urlPrefix: string, proj: string) => `
@@ -62,16 +77,20 @@ export function renderListFrom(list_string, hrefMapper = (it)=>${DefHrefItExpr},
 const getApkName = (firstPathPart: string) =>
 	firstPathPart.endsWith('_watch') ? 'app-release.rpk' : 'app-release.apk';
 
+const respHtml = (html: string, status = 200) =>
+	new Response(html,  {
+		headers: { "Content-Type": "text/html;charset=UTF-8" },
+		status: status,
+	});
+
 function respHtmlWithScript(list_string: string, hrefItExpr = DefHrefItExpr, extraScript = ''): Response {
 	const html = template(
 		utilsSrc+';\n'+extraScript+`;
 			renderListFrom(\`${list_string}\`, it=>(${hrefItExpr}));
 			`,
 		"module"
-	)
-	return new Response(html,  {
-		headers: { "Content-Type": "text/html;charset=UTF-8" }
-	});
+	);
+	return respHtml(html);
 }
 
 function removeSuffixSlash(version: string): string {
@@ -89,6 +108,7 @@ async function listUnder(env: Env, dir: string, cursor: string|undefined = undef
 	return repos;
 }
 
+// may return `[]` if such `dir` not exists
 const listAsRes = async (env: Env, dir: string) => (await listUnder(env, dir)).join('\n');
 
 export default {
@@ -122,6 +142,9 @@ export default {
 		}
 		// `/pkg` or `/pkg/`
 		const s = await listAsRes(env, pkg + '/');  // list pkg/
+		if (s.length == 0) {
+			return respHtml(p404(pkg), 404);
+		}
 		return respHtmlWithScript(s, '`' + `${bucket_url}/` + '${it}/' + apk_name + '`',
 			js_projDetail(`${GitPlat}/${Org}`, pkg)
 		);
