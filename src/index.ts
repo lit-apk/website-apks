@@ -62,7 +62,7 @@ export function renderListFrom(list_string, hrefMapper = (it)=>${DefHrefItExpr},
 const getApkName = (firstPathPart: string) =>
 	firstPathPart.endsWith('_watch') ? 'app-release.rpk' : 'app-release.apk';
 
-function respHtmlWithScript(list_string: string, hrefItExpr = DefHrefItExpr, extraScript = ''): string {
+function respHtmlWithScript(list_string: string, hrefItExpr = DefHrefItExpr, extraScript = ''): Response {
 	const html = template(
 		utilsSrc+';\n'+extraScript+`;
 			renderListFrom(\`${list_string}\`, it=>(${hrefItExpr}));
@@ -80,16 +80,16 @@ function removeSuffixSlash(version: string): string {
 	return version;
 }
 
-async function listUnder(env, dir: string, cursor: string|undefined = undefined): Array<string> {
+async function listUnder(env: Env, dir: string, cursor: string|undefined = undefined): Promise<string[]> {
 	const objects = await env.MY_BUCKET.list({prefix: dir, delimiter: '/', cursor: cursor});
 	const repos = objects.delimitedPrefixes
 		.map(removeSuffixSlash);
 	if (objects.truncated)
-		return repos.concat(listUnder(env, dir, objects.cursor));
+		return repos.concat(await listUnder(env, dir, objects.cursor));
 	return repos;
 }
 
-const listAsRes = async (env, dir: string) => (await listUnder(env, dir)).join('\n');
+const listAsRes = async (env: Env, dir: string) => (await listUnder(env, dir)).join('\n');
 
 export default {
 	/**
@@ -100,7 +100,7 @@ export default {
 	 * @param ctx - The execution context of the Worker
 	 * @returns The response to be sent back to the client
 	 */
-	async fetch(request, env, ctx): Promise<Response> {
+	async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
 		const { pathname } = new URL(request.url);
 
 		const path = pathname.substring(1)
